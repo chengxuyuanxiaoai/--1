@@ -1,39 +1,60 @@
-#include"user.h"
+ï»¿/*
+user.c
+ç”¨æˆ·ç®¡ç†æ¨¡å—å®ç°ï¼ˆè¯¦ç»†æ³¨é‡Šç‰ˆï¼‰
+åŠŸèƒ½ï¼š
+ - ç”¨æˆ·æ³¨å†Œ/ç™»å½•
+ - æŒä¹…åŒ–ç”¨æˆ·ä¿¡æ¯åˆ°äºŒè¿›åˆ¶æ–‡ä»¶ "users.dat"
+ - æ¯ä¸ªç”¨æˆ·ä¿å­˜ä¸‰ä¸ªéš¾åº¦çš„æœ€å¥½æˆç»© best_score[3]ï¼ˆç´¢å¼•ï¼š0=EASY,1=MEDIUM,2=HARDï¼‰
+ - æ›´æ–°æŒ‡å®šéš¾åº¦çš„æœ€å¥½æˆç»©å¹¶ç”Ÿæˆå¯¹åº”éš¾åº¦çš„ Top5 æ’è¡Œæ¦œæ–‡æœ¬æ–‡ä»¶ï¼ˆranking_easy.txt ç­‰ï¼‰
+
+é‡è¦è¯´æ˜ï¼š
+ - ä¸ºäº†ç®€å•ï¼Œç”¨æˆ·ä»¥äºŒè¿›åˆ¶æ•°ç»„å½¢å¼æ•´ä½“è¯»å†™ï¼ˆLoadUsers / SaveUsersï¼‰ã€‚
+ - ç”±äº User ç»“æ„ä½“åœ¨ç£ç›˜ä¸Šçš„äºŒè¿›åˆ¶æ ¼å¼å‘ç”Ÿå˜åŒ–ï¼Œæ›¿æ¢æœ¬æ–‡ä»¶åè¯·åˆ é™¤æˆ–å¤‡ä»½å·²æœ‰çš„ users.datã€‚
+ - å¯†ç ä»¥æ˜æ–‡ä¿å­˜ä»…ç”¨äºè¯¾å ‚ç»ƒä¹ ï¼Œç”Ÿäº§ç¯å¢ƒå¿…é¡»ä½¿ç”¨å“ˆå¸Œ+saltã€‚
+*/
+
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include <ctype.h>
 
-#define USERS_FILENAME "users.dat"    // ±£´æÓÃ»§ĞÅÏ¢µÄÎÄ¼şÃû
-#define MAX_USERS 100                 // ×î´óÖ§³ÖµÄÓÃ»§ÊıÁ¿
+#include "user.h"
 
-// ±¾ÎÄ¼şÄÚ²¿Ê¹ÓÃµÄº¯ÊıÉùÃ÷£¨¾²Ì¬£¬²»µ¼³ö£©
-static int LoadUsers(User users[], int* count);                         // ´ÓÎÄ¼ş¼ÓÔØÓÃ»§
-static int SaveUsers(const User users[], int count);                    // ½«ÓÃ»§Êı×é±£´æµ½ÎÄ¼ş
-static int FindUserIndex(const User users[], int count, const char* name); // ¸ù¾İÓÃ»§Ãû²éÕÒË÷Òı
-static int PasswordStrength(const char* pwd);                           // ¼ì²âÃÜÂë°²È«¼¶±ğ
-static int SaveSingleUser(const User* u);                               // ±£´æ/¸üĞÂµ¥¸öÓÃ»§µ½ÎÄ¼ş
+#define USERS_FILENAME "users.dat"    // ç”¨æˆ·æ•°æ®æ–‡ä»¶ï¼ˆäºŒè¿›åˆ¶ï¼‰
+#define MAX_USERS 100                 // æœ€å¤§ç”¨æˆ·æ•°ï¼ˆå†…å­˜ç¼“å†²ä¸Šé™ï¼‰
 
-/*
- º¯Êı: LoadUsers
- ×÷ÓÃ: ´Ó USERS_FILENAME ¼ÓÔØËùÓĞÓÃ»§µ½ users Êı×é
- ²ÎÊı:
-   users - Êä³öÊı×é£¬½ÓÊÕ¼ÓÔØµ½µÄÓÃ»§Êı¾İ
-   count - Êä³ö£¬·µ»Ø¼ÓÔØµ½µÄÓÃ»§ÊıÁ¿
- ·µ»Ø:
-   0 ³É¹¦£¬-1 ÎÄ¼ş´ò¿ªÊ§°Ü£¨µ« count »áÉèÎª 0£©
- ×¢: Ã¿¸ö User µÄ×Ö¶Î°´ÕÕ game.h ÖĞ¶¨ÒåµÄ´óĞ¡´¦Àí
+/* ---------- å†…éƒ¨é™æ€å‡½æ•°å£°æ˜ï¼ˆä»…åœ¨æœ¬æ–‡ä»¶ä½¿ç”¨ï¼‰ ---------- */
+/* ä» USERS_FILENAME åŠ è½½æ‰€æœ‰ç”¨æˆ·è®°å½•åˆ° users[]ï¼Œè¿”å› 0 æˆåŠŸï¼Œ-1 æ–‡ä»¶æ‰“å¼€å¤±è´¥ï¼ˆcount=0ï¼‰ */
+static int LoadUsers(User users[], int* count);
+/* è¦†ç›–å†™å…¥ users[0..count-1] åˆ° USERS_FILENAMEï¼Œè¿”å› 0 æˆåŠŸï¼Œ-1 å¤±è´¥ */
+static int SaveUsers(const User users[], int count);
+/* æ ¹æ®ç”¨æˆ·ååœ¨ users[] ä¸­æŸ¥ç´¢å¼•ï¼Œæœªæ‰¾åˆ°è¿”å› -1 */
+static int FindUserIndex(const User users[], int count, const char* name);
+/* ç®€å•å¯†ç å®‰å…¨æ€§æ£€æµ‹ï¼Œè¿”å›ç­‰çº§ï¼š0/1/2/3ï¼ˆè¯¦è§å®ç°ï¼‰ */
+static int PasswordStrength(const char* pwd);
+/* å°†å•ä¸ªç”¨æˆ·è¿½åŠ æˆ–æ›´æ–°åˆ° users.datï¼ˆå†…å­˜åŠ è½½ã€ä¿®æ”¹ã€è¦†ç›–å†™å›ï¼‰ï¼Œè¿”å› 0 æˆåŠŸï¼Œ-1 å¤±è´¥ */
+static int SaveSingleUser(const User* u);
+/* ç”Ÿæˆå¹¶ä¿å­˜æŒ‡å®šéš¾åº¦çš„ Top5 æ’è¡Œæ–‡æœ¬æ–‡ä»¶ï¼ˆåªå¯¹æœ‰æˆç»©çš„ç”¨æˆ·æ’åºï¼‰ */
+static void SaveLeaderboard(int diffIndex, const User users[], int count);
+
+
+/* ---------------- å®ç°ï¼šLoadUsers ----------------
+   ä½œç”¨: ä»äºŒè¿›åˆ¶æ–‡ä»¶è¯»å–æ‰€æœ‰ User è®°å½•
+   å‚æ•°:
+     users - è¾“å‡ºæ•°ç»„ï¼ˆå¤–éƒ¨åˆ†é…ï¼‰ï¼Œæ¥æ”¶è¯»å–åˆ°çš„ç”¨æˆ·
+     count - è¾“å‡ºå‚æ•°ï¼Œè¿”å›å®é™…è¯»å–åˆ°çš„æ•°é‡
+   è¿”å›:
+     0 æˆåŠŸï¼Œ-1 æ–‡ä»¶æ— æ³•æ‰“å¼€ï¼ˆä½† *count è¢«è®¾ä¸º 0ï¼‰
+   è¯´æ˜:
+     - ä»¥ç»“æ„ä½“ sizeof(User) ä¸ºå•ä½è¯»å–ï¼Œæ³¨æ„ä¸åŒç¼–è¯‘å™¨æˆ–ç»“æ„ä½“å˜åŒ–ä¼šå¯¼è‡´å…¼å®¹æ€§é—®é¢˜
 */
 static int LoadUsers(User users[], int* count) {
-    // users: Êä³ö»º³åÇø£¬ÓÃÓÚ´æ·Å¶ÁÈ¡µ½µÄÓÃ»§
-    // count: Êä³ö²ÎÊı£¬·µ»ØÊµ¼Ê¶ÁÈ¡µ½µÄÓÃ»§ÊıÁ¿
     FILE* fp = fopen(USERS_FILENAME, "rb");
     if (!fp) {
-        *count = 0; // ÎÄ¼ş²»´æÔÚ»òÎŞ·¨´ò¿ª£¬ÈÏÎªµ±Ç°ÎŞÓÃ»§
+        *count = 0;
         return -1;
     }
 
-    // ¶ÁÈ¡ÓÃ»§¼ÇÂ¼Ö±µ½ÎÄ¼şÄ©Î²»ò´ïµ½ MAX_USERS
     int idx = 0;
     while (idx < MAX_USERS && fread(&users[idx], sizeof(User), 1, fp) == 1) {
         idx++;
@@ -43,14 +64,11 @@ static int LoadUsers(User users[], int* count) {
     return 0;
 }
 
-/*
- º¯Êı: SaveUsers
- ×÷ÓÃ: ½« users[0..count-1] Ğ´Èë USERS_FILENAME£¨¸²¸ÇĞ´Èë£©
- ²ÎÊı:
-   users - ÊäÈëÊı×é£¬°üº¬Òª±£´æµÄÓÃ»§Êı¾İ
-   count - Òª±£´æµÄÓÃ»§ÊıÁ¿
- ·µ»Ø:
-   0 ³É¹¦£¬-1 ÎÄ¼şĞ´ÈëÊ§°Ü
+
+/* ---------------- å®ç°ï¼šSaveUsers ----------------
+   ä½œç”¨: å°† users[0..count-1] è¦†ç›–å†™å…¥ users.dat
+   è¿”å›: 0 æˆåŠŸï¼Œ-1 å¤±è´¥
+   è¯´æ˜: ç®€å•å®ç°ï¼Œä¸åšæ–‡ä»¶é”å’ŒåŸå­æ›¿æ¢ï¼›å¯åœ¨ç”Ÿäº§ä¸­æ”¹ä¸ºå†™ä¸´æ—¶æ–‡ä»¶åé‡å‘½åä»¥ä¿è¯åŸå­æ€§
 */
 static int SaveUsers(const User users[], int count) {
     FILE* fp = fopen(USERS_FILENAME, "wb");
@@ -66,15 +84,10 @@ static int SaveUsers(const User users[], int count) {
     return 0;
 }
 
-/*
- º¯Êı: FindUserIndex
- ×÷ÓÃ: ÔÚ users Êı×éÖĞ²éÕÒ username ÏàµÈµÄÓÃ»§Ë÷Òı
- ²ÎÊı:
-   users - ÓÃ»§Êı×é
-   count - Êı×é³¤¶È
-   name  - Òª²éÕÒµÄÓÃ»§Ãû£¨ÒÔ '\0' ½áÎ²£©
- ·µ»Ø:
-   >=0 ÕÒµ½µÄË÷Òı£» -1 Î´ÕÒµ½
+
+/* ---------------- å®ç°ï¼šFindUserIndex ----------------
+   ä½œç”¨: åœ¨ users æ•°ç»„ä¸­æŸ¥æ‰¾ username çš„ç´¢å¼•ï¼ˆç²¾ç¡®åŒ¹é…ï¼‰
+   è¿”å›: >=0 æ‰¾åˆ°çš„ç´¢å¼•ï¼›-1 æœªæ‰¾åˆ°
 */
 static int FindUserIndex(const User users[], int count, const char* name) {
     for (int i = 0; i < count; ++i) {
@@ -83,28 +96,21 @@ static int FindUserIndex(const User users[], int count, const char* name) {
     return -1;
 }
 
-/*
- º¯Êı: PasswordStrength
- ×÷ÓÃ: ¶ÔÃÜÂë½øĞĞ°²È«ĞÔÆÀ¹À£¨°´ÕÕ×÷ÒµÒªÇó·Ö¼¶£©
- ²ÎÊı:
-   pwd - Òª¼ì²âµÄÃÜÂë×Ö·û´®
- ·µ»Ø:
-   0 - ²»°²È«£¨³¤¶È < 6£©
-   1 - ²»°²È«£¨Ö»ÓĞ 1 Àà×Ö·û£©
-   2 - ÖĞ¶È°²È«£¨°üº¬ 2 Àà×Ö·û£©
-   3 - °²È«£¨°üº¬ 3 Àà»ò¸ü¶à×Ö·û£©
- ËµÃ÷:
-   ×Ö·ûÀà±ğ¶¨ÒåÎª£ºÊı×Ö¡¢´óĞ´×ÖÄ¸¡¢Ğ¡Ğ´×ÖÄ¸¡¢ÆäËü·ûºÅ£¨×î¶àËÄÀà£©
+
+/* ---------------- å®ç°ï¼šPasswordStrength ----------------
+   ä½œç”¨: æ£€æµ‹å¯†ç å¼ºåº¦ï¼Œæ»¡è¶³ä½œä¸šè¦æ±‚çš„åˆ†çº§ï¼ˆç¤ºä¾‹ï¼‰
+   è§„åˆ™:
+     - é•¿åº¦ < 6 -> è¿”å› 0ï¼ˆä¸å®‰å…¨ï¼‰
+     - ä»… 1 ç±»å­—ç¬¦ -> è¿”å› 1ï¼ˆä¸å®‰å…¨ï¼‰
+     - 2 ç±»å­—ç¬¦ -> è¿”å› 2ï¼ˆä¸­åº¦ï¼‰
+     - >=3 ç±»å­—ç¬¦ -> è¿”å› 3ï¼ˆå®‰å…¨ï¼‰
+   å­—ç¬¦ç±»åˆ«æŒ‰ï¼šæ•°å­—ã€å¤§å†™å­—æ¯ã€å°å†™å­—æ¯ã€å…¶å®ƒç¬¦å·
 */
 static int PasswordStrength(const char* pwd) {
     int len = (int)strlen(pwd);
-    if (len < 6) return 0; // ¹ı¶ÌÖ±½Ó²»°²È«
+    if (len < 6) return 0;
 
-    int hasDigit = 0;    // ÊÇ·ñ°üº¬Êı×Ö
-    int hasLower = 0;    // ÊÇ·ñ°üº¬Ğ¡Ğ´×ÖÄ¸
-    int hasUpper = 0;    // ÊÇ·ñ°üº¬´óĞ´×ÖÄ¸
-    int hasOther = 0;    // ÊÇ·ñ°üº¬ÆäËû·ûºÅ
-
+    int hasDigit = 0, hasLower = 0, hasUpper = 0, hasOther = 0;
     for (int i = 0; pwd[i] != '\0'; ++i) {
         unsigned char c = (unsigned char)pwd[i];
         if (isdigit(c)) hasDigit = 1;
@@ -115,197 +121,249 @@ static int PasswordStrength(const char* pwd) {
     int classes = hasDigit + hasLower + hasUpper + hasOther;
     if (classes <= 1) return 1;
     if (classes == 2) return 2;
-    return 3; // classes >= 3
+    return 3;
 }
 
-/*
- º¯Êı: SaveSingleUser
- ×÷ÓÃ: ½«µ¥¸öÓÃ»§¼ÇÂ¼±£´æ£¨Èç¹ûÓÃ»§Ãû´æÔÚÔò¸üĞÂ£¬·ñÔò×·¼Ó£©
- ²ÎÊı:
-   u - Òª±£´æµÄÓÃ»§½á¹¹Ìå£¨username, password, best_score£©
- ·µ»Ø:
-   0 ³É¹¦£¬-1 Ê§°Ü
- ËµÃ÷:
-   ¸Ãº¯Êı»á¼ÓÔØÈ«²¿ÓÃ»§¡¢ÔÚÄÚ´æÖĞ¸üĞÂ»ò×·¼Ó¡¢È»ºó¸²¸ÇĞ´»ØÎÄ¼ş
+
+/* ---------------- å®ç°ï¼šSaveSingleUser ----------------
+   ä½œç”¨: å°†å•ä¸ªç”¨æˆ·å†™å…¥æ–‡ä»¶ï¼ˆè‹¥å­˜åœ¨åˆ™æ›´æ–°ï¼Œå¦åˆ™è¿½åŠ ï¼‰
+   å®ç°ç­–ç•¥ï¼ˆç®€å•ï¼‰ï¼š
+     1. è½½å…¥æ‰€æœ‰ç”¨æˆ·åˆ°å†…å­˜æ•°ç»„
+     2. æŸ¥æ‰¾åŒåç”¨æˆ·å¹¶æ›´æ–°æˆ–è¿½åŠ 
+     3. è¦†ç›–å†™å›æ•´ä¸ªç”¨æˆ·æ•°ç»„åˆ°æ–‡ä»¶
+   è¿”å›ï¼š0 æˆåŠŸï¼Œ-1 å¤±è´¥ï¼ˆç£ç›˜å†™å…¥æˆ–æ»¡é¢ï¼‰
 */
 static int SaveSingleUser(const User* u) {
-    User users[MAX_USERS];    // ±¾µØ»º³åÇø£¬ÓÃÓÚ¼ÓÔØ/¸üĞÂËùÓĞÓÃ»§
-    int count = 0;           // µ±Ç°ÓÃ»§ÊıÁ¿
+    User users[MAX_USERS];
+    int count = 0;
     LoadUsers(users, &count);
 
     int idx = FindUserIndex(users, count, u->username);
     if (idx >= 0) {
-        // ¸üĞÂÒÑÓĞÓÃ»§ĞÅÏ¢£¨¸²¸Ç£©
         users[idx] = *u;
     }
     else {
-        if (count >= MAX_USERS) return -1; // ´ïµ½ÉÏÏŞ
+        if (count >= MAX_USERS) return -1;
         users[count++] = *u;
     }
     return SaveUsers(users, count);
 }
 
-/*
- º¯Êı: Register
- ×÷ÓÃ: ÏòÏµÍ³×¢²áÒ»¸öĞÂÓÃ»§£¨´øÃÜÂë°²È«¼ì²â²¢±£´æµ½ÎÄ¼ş£©
- ²ÎÊı:
-   u - Êä³ö²ÎÊı£¬×¢²á³É¹¦ºóÌî³äÎªĞÂÓÃ»§ĞÅÏ¢
- ·µ»Ø:
-   ÎŞ£¨³É¹¦ºó»á´òÓ¡ÌáÊ¾²¢±£´æµ½ÎÄ¼ş£©
- ×¢Òâ:
-   Èç¹ûÓÃ»§ÃûÒÑ´æÔÚÔòÌáÊ¾Ê§°Ü£¬ĞèÖØÊÔ
+
+/* ---------------- å¯¼å‡ºå‡½æ•°ï¼šRegister ----------------
+   äº¤äº’å¼æ³¨å†Œï¼ˆæ§åˆ¶å°ï¼‰
+   å‚æ•°:
+     u - è¾“å‡ºå‚æ•°ï¼Œæ³¨å†ŒæˆåŠŸæ—¶å°†æ–°ç”¨æˆ·ä¿¡æ¯å¤åˆ¶åˆ° *u
+   è¡Œä¸º:
+     - è¦æ±‚è¾“å…¥ç”¨æˆ·åã€å¯†ç 
+     - æ£€æŸ¥ç”¨æˆ·åæ˜¯å¦é‡å¤
+     - æ£€æµ‹å¯†ç å¼ºåº¦å¹¶ç»™å‡ºæç¤ºï¼ˆä¸å¼ºåˆ¶æ‹’ç»ï¼‰
+     - åˆå§‹åŒ– best_score[3] = {0,0,0}
+     - å°†ç”¨æˆ·ä¿å­˜åˆ° users.datï¼ˆè¦†ç›–å†™å›å…¨éƒ¨ç”¨æˆ·ï¼‰
 */
 void Register(User* u) {
-    // ÁÙÊ±»º³åÇøÓÃÓÚ¼ÓÔØÒÑÓĞÓÃ»§²¢¼ì²éÖØ¸´
-    User users[MAX_USERS]; // ¼ÓÔØÊ¹ÓÃµÄÓÃ»§Êı×é
-    int count = 0;         // µ±Ç°ÓÃ»§ÊıÁ¿
+    User users[MAX_USERS];
+    int count = 0;
     LoadUsers(users, &count);
 
-    char usernameBuf[20];  // ÊäÈëÓÃ»§Ãû»º³å£¨º¬ÖÕÖ¹·û£©
-    char passwordBuf[20];  // ÊäÈëÃÜÂë»º³å£¨º¬ÖÕÖ¹·û£©
+    char usernameBuf[20];
+    char passwordBuf[20];
 
     while (1) {
-        printf("--- ÓÃ»§×¢²á ---\n");
-        printf("ÇëÊäÈëÓÃ»§Ãû (²»³¬¹ı19¸ö×Ö·û): ");
-        scanf_s("%19s", usernameBuf, (unsigned)_countof(usernameBuf));
+        printf("--- ç”¨æˆ·æ³¨å†Œ ---\n");
+        printf("è¯·è¾“å…¥ç”¨æˆ·å (ä¸è¶…è¿‡19ä¸ªå­—ç¬¦): ");
+        scanf_s("%19s", usernameBuf, (unsigned)sizeof(usernameBuf));
         usernameBuf[sizeof(usernameBuf) - 1] = '\0';
 
-        // ¼ì²éÓÃ»§ÃûÊÇ·ñÒÑ´æÔÚ
         if (FindUserIndex(users, count, usernameBuf) != -1) {
-            printf("¸ÃÓÃ»§ÃûÒÑ´æÔÚ£¬Çë¸ü»»ÓÃ»§Ãû¡£\n");
+            printf("è¯¥ç”¨æˆ·åå·²å­˜åœ¨ï¼Œè¯·æ›´æ¢ç”¨æˆ·åã€‚\n");
             continue;
         }
 
-        printf("ÇëÊäÈëÃÜÂë (²»³¬¹ı19¸ö×Ö·û): ");
-        scanf_s("%19s", passwordBuf, (unsigned)_countof(passwordBuf));
+        printf("è¯·è¾“å…¥å¯†ç  (ä¸è¶…è¿‡19ä¸ªå­—ç¬¦): ");
+        scanf_s("%19s", passwordBuf, (unsigned)sizeof(passwordBuf));
         passwordBuf[sizeof(passwordBuf) - 1] = '\0';
 
-        // ÃÜÂëÇ¿¶È¼ì²â²¢¸ø³öÌáÊ¾£¨²»Ç¿ÖÆ¾Ü¾ø£©
         int strength = PasswordStrength(passwordBuf);
         if (strength == 0) {
-            printf("ÃÜÂëÆÀ¹À: ²»°²È«£¨³¤¶ÈĞ¡ÓÚ6£©¡£½¨ÒéÊ¹ÓÃ¸ü³¤ÃÜÂë¡£\n");
+            printf("å¯†ç è¯„ä¼°: ä¸å®‰å…¨ï¼ˆé•¿åº¦å°äº6ï¼‰ã€‚å»ºè®®ä½¿ç”¨æ›´é•¿å¯†ç ã€‚\n");
         }
         else if (strength == 1) {
-            printf("ÃÜÂëÆÀ¹À: ²»°²È«£¨Ö»ÓĞÒ»ÖÖ×Ö·ûÀàĞÍ£©¡£½¨Òé»ìºÏÊ¹ÓÃÊı×Ö/´óĞ¡Ğ´/·ûºÅ¡£\n");
+            printf("å¯†ç è¯„ä¼°: ä¸å®‰å…¨ï¼ˆåªæœ‰ä¸€ç§å­—ç¬¦ç±»å‹ï¼‰ã€‚å»ºè®®æ··åˆä½¿ç”¨æ•°å­—/å¤§å°å†™/ç¬¦å·ã€‚\n");
         }
         else if (strength == 2) {
-            printf("ÃÜÂëÆÀ¹À: ÖĞ¶È°²È«¡£\n");
+            printf("å¯†ç è¯„ä¼°: ä¸­åº¦å®‰å…¨ã€‚\n");
         }
         else {
-            printf("ÃÜÂëÆÀ¹À: °²È«¡£\n");
+            printf("å¯†ç è¯„ä¼°: å®‰å…¨ã€‚\n");
         }
 
-        // ½«ĞÂÓÃ»§×·¼Ó²¢³Ö¾Ã»¯
-        User newUser;                // ĞÂÓÃ»§¶ÔÏó£¨½«Ğ´ÈëÎÄ¼ş£©
+        User newUser;
         memset(&newUser, 0, sizeof(newUser));
-        /* ½« strncpy Ìæ»»Îª strcpy_s ÒÔÏû³ı MSVC µÄ C4996 ¾¯¸æ */
         strcpy_s(newUser.username, sizeof(newUser.username), usernameBuf);
         strcpy_s(newUser.password, sizeof(newUser.password), passwordBuf);
-        newUser.best_score = 0.0f;   // ³õÊ¼³É¼¨Îª 0 £¨»òÓÃÌØÊâÖµ±íÊ¾Î´Íê³É£©
+        newUser.best_score[0] = newUser.best_score[1] = newUser.best_score[2] = 0.0f;
 
-        // ±£´æµ½ÎÄ¼ş
         if (SaveSingleUser(&newUser) == 0) {
-            // ·µ»Ø¸øµ÷ÓÃÕß
             *u = newUser;
-            printf("×¢²á³É¹¦£¡ÒÑ±£´æÓÃ»§ĞÅÏ¢¡£\n");
+            printf("æ³¨å†ŒæˆåŠŸï¼å·²ä¿å­˜ç”¨æˆ·ä¿¡æ¯ã€‚\n");
             return;
         }
         else {
-            printf("±£´æÓÃ»§ĞÅÏ¢Ê§°Ü£¨¿ÉÄÜÓÃ»§ÊıÒÑ´ïÉÏÏŞ»òÎÄ¼şĞ´Èë´íÎó£©¡£\n");
+            printf("ä¿å­˜ç”¨æˆ·ä¿¡æ¯å¤±è´¥ï¼ˆå¯èƒ½ç”¨æˆ·æ•°å·²è¾¾ä¸Šé™æˆ–æ–‡ä»¶å†™å…¥é”™è¯¯ï¼‰ã€‚\n");
             return;
         }
     }
 }
 
-/*
- º¯Êı: Login
- ×÷ÓÃ: ÏòÏµÍ³µÇÂ¼ÒÑÓĞÓÃ»§£¨´ÓÎÄ¼ş¼ÓÔØ±È¶Ô£©
- ²ÎÊı:
-   u - Êä³ö²ÎÊı£¬µÇÂ¼³É¹¦ºóÌî³äÎª¸ÃÓÃ»§ĞÅÏ¢
- ·µ»Ø:
-   1 µÇÂ¼³É¹¦
-   0 µÇÂ¼Ê§°Ü£¨³¢ÊÔ´ÎÊıÓÃ¾¡»òÃ»ÓĞ¸ÃÓÃ»§£©
- ËµÃ÷:
-   µÇÂ¼Ê±»áÔÚÎÄ¼şÖĞ²éÕÒÓÃ»§Ãû²¢¶Ô±ÈÃÜÂë£»×î¶àÔÊĞíÈı´Î³¢ÊÔ
+
+/* ---------------- å¯¼å‡ºå‡½æ•°ï¼šLogin ----------------
+   äº¤äº’å¼ç™»å½•ï¼ˆæ§åˆ¶å°ï¼‰
+   å‚æ•°:
+     u - è¾“å‡ºå‚æ•°ï¼Œç™»å½•æˆåŠŸæ—¶å°†ç”¨æˆ·ä¿¡æ¯å¤åˆ¶åˆ° *u
+   è¿”å›:
+     1 ç™»å½•æˆåŠŸï¼ˆ*u å·²å¡«å……ï¼‰
+     0 ç™»å½•å¤±è´¥
+   è¯´æ˜:
+     - æœ€å¤šå…è®¸ä¸‰æ¬¡å°è¯•
+     - è‹¥æ— ç”¨æˆ·åˆ™æç¤ºæ³¨å†Œå¹¶è°ƒç”¨ Register
 */
 int Login(User* u) {
-    User users[MAX_USERS]; // ÓÃÓÚ¼ÓÔØÓÃ»§Êı¾İ
-    int count = 0;         // Êµ¼Ê¼ÓÔØµ½µÄÓÃ»§Êı
+    User users[MAX_USERS];
+    int count = 0;
     LoadUsers(users, &count);
 
-    // Èç¹ûÃ»ÓĞÈÎºÎÓÃ»§ÔòĞèÒªÏÈ×¢²á
     if (count == 0) {
-        printf("µ±Ç°ÎŞÓÃ»§£¬ÇëÏÈ×¢²á¡£\n");
+        printf("å½“å‰æ— ç”¨æˆ·ï¼Œè¯·å…ˆæ³¨å†Œã€‚\n");
         Register(u);
         return 1;
     }
 
-    char inputName[20];    // ÊäÈëÓÃ»§Ãû»º³å
-    char inputPass[20];    // ÊäÈëÃÜÂë»º³å
-    int retry = 3;         // Ê£Óà³¢ÊÔ´ÎÊı
+    char inputName[20];
+    char inputPass[20];
+    int retry = 3;
 
     while (retry > 0) {
-        printf("\n--- ÓÃ»§µÇÂ¼ (Ê£Óà´ÎÊı:%d) ---\n", retry);
-        printf("ÓÃ»§Ãû: ");
-        scanf_s("%19s", inputName, (unsigned)_countof(inputName));
+        printf("\n--- ç”¨æˆ·ç™»å½• (å‰©ä½™æ¬¡æ•°:%d) ---\n", retry);
+        printf("ç”¨æˆ·å: ");
+        scanf_s("%19s", inputName, (unsigned)sizeof(inputName));
         inputName[sizeof(inputName) - 1] = '\0';
-        printf("ÃÜÂë: ");
-        scanf_s("%19s", inputPass, (unsigned)_countof(inputPass));
+        printf("å¯†ç : ");
+        scanf_s("%19s", inputPass, (unsigned)sizeof(inputPass));
         inputPass[sizeof(inputPass) - 1] = '\0';
 
         int idx = FindUserIndex(users, count, inputName);
         if (idx >= 0 && strcmp(users[idx].password, inputPass) == 0) {
-            // µÇÂ¼³É¹¦£¬·µ»ØÓÃ»§ĞÅÏ¢
             *u = users[idx];
-            printf("µÇÂ¼³É¹¦£¡»¶Ó­ %s ¡£\n", u->username);
+            printf("ç™»å½•æˆåŠŸï¼æ¬¢è¿ %s ã€‚\n", u->username);
             return 1;
         }
         else {
-            printf("ÕËºÅ»òÃÜÂë´íÎó£¡\n");
+            printf("è´¦å·æˆ–å¯†ç é”™è¯¯ï¼\n");
             retry--;
         }
     }
-    printf("µÇÂ¼Ê§°Ü£¬³¢ÊÔ´ÎÊıºÄ¾¡¡£\n");
+    printf("ç™»å½•å¤±è´¥ï¼Œå°è¯•æ¬¡æ•°è€—å°½ã€‚\n");
     return 0;
 }
 
-/*
- º¯Êı: UpdateUserBestScore
- ×÷ÓÃ: ÔÚÓÃ»§Íê³ÉÒ»´Î²âÊÔºó¸üĞÂÆä best_score ²¢±£´æµ½ÎÄ¼ş£¨Èô¸üÓÅÔòÌæ»»£©
- ²ÎÊı:
-   u - Ö¸Ïòµ±Ç°ÓÃ»§£¨°üº¬ username£©£¬ newScore - ±¾´Î³É¼¨£¨Ê±¼ä/·ÖÊı£¬ÊıÖµÔ½Ğ¡Ô½ºÃ»ò°´Ô¼¶¨£©
- ·µ»Ø:
-   0 ³É¹¦±£´æ»òÎŞĞè¸üĞÂ£¬ -1 ±£´æÊ§°Ü
- ËµÃ÷:
-   Èô newScore ±È u->best_score ¸üºÃ£¨Ê¾Àı°´Ğ¡ÖµÎª¸üºÃ£©£¬Ôò¸üĞÂ²¢Ğ´»ØÎÄ¼ş
+
+/* ---------------- å¯¼å‡ºå‡½æ•°ï¼šUpdateUserBestScore ----------------
+   ä½œç”¨: æ›´æ–°æŒ‡å®šç”¨æˆ·åœ¨ diffIndex éš¾åº¦ä¸Šçš„æœ€å¥½æˆç»©ï¼ˆè‹¥ newScore æ›´ä¼˜ï¼‰
+   å‚æ•°:
+     u        - æŒ‡å‘å½“å‰ç”¨æˆ·ï¼ˆåŒ…å« usernameï¼‰
+     newScore - æœ¬æ¬¡æˆç»©ï¼ˆæ—¶é—´/åˆ†æ•°ï¼Œè¶Šå°è¶Šå¥½ï¼‰
+     diffIndex- éš¾åº¦ç´¢å¼•ï¼š0=EASY,1=MEDIUM,2=HARD
+   è¿”å›:
+     0 æˆåŠŸï¼ˆæˆ–æ— éœ€æ›´æ–°ï¼‰ï¼Œ -1 ä¿å­˜å¤±è´¥
+   è¡Œä¸º:
+     - è½½å…¥æ‰€æœ‰ç”¨æˆ·ï¼Œæ‰¾åˆ°åŒ¹é…ç”¨æˆ·åå¹¶æ¯”è¾ƒ diffIndex æˆç»©
+     - è‹¥åŸæˆç»©ä¸º 0 æˆ– newScore æ›´å°åˆ™æ›´æ–°å¹¶å†™å›æ–‡ä»¶
+     - åŒæ—¶è§¦å‘æ›´æ–°è¯¥éš¾åº¦çš„æ’è¡Œæ¦œæ–‡æœ¬æ–‡ä»¶
 */
-int UpdateUserBestScore(User* u, float newScore) {
-    // ÔØÈëËùÓĞÓÃ»§£¬ÕÒµ½Æ¥ÅäÓÃ»§²¢¸üĞÂ best_score
+int UpdateUserBestScore(User* u, float newScore, int diffIndex) {
+    if (diffIndex < 0 || diffIndex > 2) return -1;
+
     User users[MAX_USERS];
     int count = 0;
     LoadUsers(users, &count);
 
     int idx = FindUserIndex(users, count, u->username);
     if (idx < 0) {
-        // ÓÃ»§²»´æÔÚÔò³¢ÊÔ×·¼Ó
+        // ç”¨æˆ·ä¸å­˜åœ¨åˆ™è¿½åŠ å¹¶è®¾ç½®è¯¥éš¾åº¦æˆç»©
         User newUser = *u;
-        newUser.best_score = newScore;
+        newUser.best_score[0] = newUser.best_score[1] = newUser.best_score[2] = 0.0f;
+        newUser.best_score[diffIndex] = newScore;
         if (SaveSingleUser(&newUser) == 0) {
             *u = newUser;
+            LoadUsers(users, &count);
+            SaveLeaderboard(diffIndex, users, count);
             return 0;
         }
         return -1;
     }
 
-    // ¼ÙÉè¸üĞ¡µÄÊıÖµ´ú±í¸üÓÅ³É¼¨£¨Èç¹ûÏîÄ¿ÒÔÊ±¼äÎª×¼£©
-    // Èô¹æÔò²»Í¬£¬ÇëÔÚµ÷ÓÃ¶Ë°´ĞèĞŞ¸Ä±È½ÏÂß¼­
-    if (users[idx].best_score == 0.0f || newScore < users[idx].best_score) {
-        users[idx].best_score = newScore;
-        // ¸üĞÂÄÚ´æ¸±±¾µÄ u Öµ
-        u->best_score = newScore;
-        if (SaveUsers(users, count) == 0) return 0;
+    float existing = users[idx].best_score[diffIndex];
+    if (existing == 0.0f || newScore < existing) {
+        users[idx].best_score[diffIndex] = newScore;
+        u->best_score[diffIndex] = newScore;
+        if (SaveUsers(users, count) == 0) {
+            SaveLeaderboard(diffIndex, users, count);
+            return 0;
+        }
         return -1;
     }
-    // ÎŞĞè¸üĞÂ
+    // æ— éœ€æ›´æ–°
     return 0;
+}
+
+
+/* ---------------- å®ç°ï¼šSaveLeaderboard ----------------
+   ä½œç”¨: ä¸ºæŒ‡å®šéš¾åº¦ç”Ÿæˆæ–‡æœ¬æ’è¡Œæ¦œæ–‡ä»¶ï¼ˆranking_easy.txt / ranking_medium.txt / ranking_hard.txtï¼‰
+   è¡Œä¸º:
+     - æ”¶é›†æ‰€æœ‰ users ä¸­åœ¨è¯¥éš¾åº¦æœ‰æˆç»© (>0) çš„é¡¹
+     - å‡åºæ’åºï¼ˆæ—¶é—´å°ä¼˜å…ˆï¼‰ï¼Œå–å‰ 5 å†™å…¥æ–‡æœ¬æ–‡ä»¶ï¼Œæ¯è¡Œæ ¼å¼ï¼š"æ’å. ç”¨æˆ·å åˆ†æ•°"
+   è¯´æ˜:
+     - ç®€å•å®ç°ï¼šå†…å­˜æ’åºï¼Œæ€§èƒ½å¯¹ MAX_USERS=100 è¶³å¤Ÿ
+     - æ–‡æœ¬æ–‡ä»¶ä¾¿äºæ£€æŸ¥ä¸å±•ç¤º
+*/
+static void SaveLeaderboard(int diffIndex, const User users[], int count) {
+    if (diffIndex < 0 || diffIndex > 2) return;
+    const char* names[3] = { "easy", "medium", "hard" };
+    char fname[64];
+    sprintf_s(fname, sizeof(fname), "ranking_%s.txt", names[diffIndex]);
+
+    int idxs[MAX_USERS];
+    int candidates = 0;
+    for (int i = 0; i < count; ++i) {
+        float s = users[i].best_score[diffIndex];
+        if (s > 0.0f) {
+            idxs[candidates++] = i;
+        }
+    }
+
+    if (candidates == 0) {
+        // å†™ç©ºæ–‡ä»¶ï¼ˆæˆ–åˆ é™¤æ—§æ–‡ä»¶ï¼‰ï¼Œè¿™é‡Œç®€åŒ–ä¸ºå†™ç©ºæ–‡ä»¶
+        FILE* fp = fopen(fname, "w");
+        if (fp) fclose(fp);
+        return;
+    }
+
+    // ç®€å•é€‰æ‹©/å†’æ³¡æ’åºç´¢å¼•ï¼ˆå‡åºï¼‰
+    for (int i = 0; i < candidates - 1; ++i) {
+        for (int j = i + 1; j < candidates; ++j) {
+            if (users[idxs[j]].best_score[diffIndex] < users[idxs[i]].best_score[diffIndex]) {
+                int tmp = idxs[i]; idxs[i] = idxs[j]; idxs[j] = tmp;
+            }
+        }
+    }
+
+    FILE* fp = fopen(fname, "w");
+    if (!fp) return;
+    int top = candidates < 5 ? candidates : 5;
+    for (int i = 0; i < top; ++i) {
+        int id = idxs[i];
+        fprintf(fp, "%d. %s %.2f\n", i + 1, users[id].username, users[id].best_score[diffIndex]);
+    }
+    fclose(fp);
 }

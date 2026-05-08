@@ -19,12 +19,14 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="C:\Users\Lenovo\Documents\xwechat_files\wxid_fxqhq7io51qz22_560f\msg\file\2026-05\game.c" />
+    <ClCompile Include="game.c" />
     <ClCompile Include="main.c" />
+    <ClCompile Include="symbol_map.c" />
     <ClCompile Include="user.c" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="C:\Users\Lenovo\Documents\xwechat_files\wxid_fxqhq7io51qz22_560f\msg\file\2026-05\game.h" />
+    <ClInclude Include="game.h" />
+    <ClInclude Include="symbol_map.h" />
     <ClInclude Include="user.h" />
   </ItemGroup>
   <PropertyGroup Label="Globals">

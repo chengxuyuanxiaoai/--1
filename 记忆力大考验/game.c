@@ -1,316 +1,357 @@
-// ==================== game.c ====================
-#include "game.h"
+ï»¿#include "game.h"
+#include "symbol_map.h"
 
 #ifdef _WIN32
     #include <windows.h>
-    #define SLEEP_SEC(sec) Sleep((sec) * 1000)
+    #define SLEEP_MS(ms) Sleep(ms)
     #define CLEAR_SCREEN() system("cls")
 #else
     #include <unistd.h>
-    #define SLEEP_SEC(sec) sleep(sec)
+    #define SLEEP_MS(ms) usleep((ms) * 1000)
     #define CLEAR_SCREEN() system("clear")
 #endif
 
-// È«¾Ö·ûºÅ±í
+// å®šä¹‰ç¬¦å· A-Z
 static const char SYMBOLS[] = {'A','B','C','D','E','F','G','H','I','J','K','L','M',
-                                'N','O','P','Q','R','S','T','U','V','W','X','Y','Z'};
+'N','O','P','Q','R','S','T','U','V','W','X','Y','Z'};
 
-// »ñÈ¡Ò»Î¬Ë÷Òı
-static int getIndex(Game* game, int row, int col) {
-    return row * game->size + col;
-}
-
-// ÉèÖÃ²¼¶ûÊı×éµÄÖµ
-static void setBool(Game* game, int row, int col, bool* arr, bool value) {
-    arr[getIndex(game, row, col)] = value;
-}
-
-// »ñÈ¡²¼¶ûÊı×éµÄÖµ
-static bool getBool(Game* game, int row, int col, bool* arr) {
-    return arr[getIndex(game, row, col)];
-}
-
-// ³õÊ¼»¯ÓÎÏ·
-void game_init(Game* game, int size) {
-    game->size = size;
-    game->pairCount = (size * size) / 2;
-    
-    int totalCells = size * size;
-    game->board = (int*)malloc(totalCells * sizeof(int));
-    game->matched = (bool*)malloc(totalCells * sizeof(bool));
-    game->tempReveal = (bool*)malloc(totalCells * sizeof(bool));
-    
-    if (!game->board || !game->matched || !game->tempReveal) {
-        printf("ÄÚ´æ·ÖÅäÊ§°Ü£¡\n");
-        exit(1);
+int getDisplayTimeMs(Difficulty diff) {
+    switch (diff) {
+        case EASY:   return 1500;   // ç®€å•æ¨¡å¼1.5ç§’
+        case MEDIUM: return 1000;   // ä¸­ç­‰æ¨¡å¼1.0ç§’
+        case HARD:   return 600;    // å›°éš¾æ¨¡å¼0.6ç§’
+        default:     return 1000;
     }
-    
-    // ·ûºÅË÷ÒıÊı×é: Ã¿¸ö·ûºÅ³öÏÖÁ½´Î
-    int* symbolsArray = (int*)malloc(totalCells * sizeof(int));
-    for (int i = 0; i < game->pairCount; i++) {
-        symbolsArray[2 * i] = i % MAX_SYMBOLS;
-        symbolsArray[2 * i + 1] = i % MAX_SYMBOLS;
-    }
-    
-    // Ëæ»ú´òÂÒÊı×é
-    srand((unsigned int)time(NULL));
-    for (int i = totalCells - 1; i > 0; i--) {
-        int j = rand() % (i + 1);
-        int temp = symbolsArray[i];
-        symbolsArray[i] = symbolsArray[j];
-        symbolsArray[j] = temp;
-    }
-    
-    // ÌîÈëboard
-    for (int i = 0; i < size; i++) {
-        for (int j = 0; j < size; j++) {
-            int idx = getIndex(game, i, j);
-            game->board[idx] = symbolsArray[idx];
-            setBool(game, i, j, game->matched, false);
-            setBool(game, i, j, game->tempReveal, false);
-        }
-    }
-    
-    free(symbolsArray);
-    
-    game->currentRevealCount = 0;
-    game->waitingForSecond = false;
-    game->gameCompleted = false;
-    game->totalPairsMatched = 0;
-    game->firstRow = game->firstCol = -1;
-    game->secondRow = game->secondCol = -1;
-    game->startTime = time(NULL);
 }
 
-// ÊÍ·ÅÄÚ´æ
-void game_free(Game* game) {
-    free(game->board);
-    free(game->matched);
-    free(game->tempReveal);
-}
-
-// ÖØÖÃÓÎÏ·
-void game_shuffle(Game* game) {
-    int oldSize = game->size;
-    game_free(game);
-    game_init(game, oldSize);
-}
-
-// ÏÔÊ¾Ãæ°å
-void game_printBoard(Game* game) {
-    printf("\n  ");
-    for (int col = 0; col < game->size; col++) {
-        printf("  %d  ", col);
+const char* getDifficultyName(Difficulty diff) {
+    switch (diff) {
+        case EASY:   return "ç®€å• (4x4)";
+        case MEDIUM: return "ä¸­ç­‰ (4x5)";
+        case HARD:   return "å›°éš¾ (6x6)";
+        default:     return "æœªçŸ¥";
     }
-    printf("\n");
-    for (int i = 0; i < game->size; i++) {
-        printf("%d ", i);
-        for (int j = 0; j < game->size; j++) {
-            if (getBool(game, i, j, game->matched)) {
-                printf("  %c  ", SYMBOLS[game->board[getIndex(game, i, j)] % MAX_SYMBOLS]);
-            } 
-            else if (getBool(game, i, j, game->tempReveal)) {
-                printf("  %c  ", SYMBOLS[game->board[getIndex(game, i, j)] % MAX_SYMBOLS]);
-            }
-            else {
-                printf("  ?  ");
-            }
-        }
-        printf("\n\n");
-    }
-    printf("\nÌáÊ¾: ÊäÈë×ø±ê¸ñÊ½ [ĞĞ ÁĞ]£¬ÀıÈç: 0 2\n");
-    printf("ÒÑÅä¶Ô: %d / %d ¶Ô\n", game->totalPairsMatched, game->pairCount);
 }
 
-// Çå³ıÊäÈë»º³åÇø
-void game_clearInputBuffer(void) {
+void clear_input(void) {
     int c;
     while ((c = getchar()) != '\n' && c != EOF);
 }
 
-// ×ø±êºÏ·¨ĞÔ¼ì²é
-bool game_isValidCoordinate(Game* game, int row, int col) {
-    return (row >= 0 && row < game->size && col >= 0 && col < game->size);
+int is_game_completed(Game* g) {
+    return g->gameCompleted;
 }
 
-// »ñÈ¡Íæ¼ÒÊäÈëµÄ×ø±ê
-void game_getCoordinate(Game* game, int* row, int* col, const char* prompt) {
-    int r, c;
-    while (1) {
-        printf("%s", prompt);
-        if (scanf("%d %d", &r, &c) == 2) {
-            if (game_isValidCoordinate(game, r, c)) {
-                if (getBool(game, r, c, game->matched)) {
-                    printf("Õâ¸öÎ»ÖÃµÄ·ûºÅÒÑ¾­Åä¶Ô³É¹¦£¡²»ÄÜÖØ¸´Ñ¡Ôñ¡£ÇëÖØĞÂÊäÈë¡£\n");
-                    continue;
-                }
-                if (game->waitingForSecond && getBool(game, r, c, game->tempReveal)) {
-                    printf("ÕâÕÅÅÆÒÑ¾­·­¿ªµÈ´ıÆ¥Åä£¬²»ÄÜÖØ¸´Ñ¡ÔñÍ¬Ò»ÕÅ¡£ÇëÖØĞÂÊäÈë¡£\n");
-                    continue;
-                }
-                *row = r;
-                *col = c;
-                break;
-            } else {
-                printf("ÎŞĞ§×ø±ê£¬ÇëÊäÈë0~%dÖ®¼äµÄÕûÊı¡£\n", game->size - 1);
-            }
-        } else {
-            printf("ÊäÈëÎŞĞ§£¬ÇëÒÔ¿Õ¸ñ·Ö¸ôĞĞºÍÁĞ£¬ÀıÈç: 1 2\n");
-            game_clearInputBuffer();
-        }
-    }
-    game_clearInputBuffer();
-}
 
-// ¼ì²éÓÎÏ·ÊÇ·ñÍê³É
-void game_checkComplete(Game* game) {
-    if (game->totalPairsMatched == game->pairCount) {
-        game->gameCompleted = true;
-        time_t endTime = time(NULL);
-        double elapsed = difftime(endTime, game->startTime);
-        printf("\n¹§Ï²£¡ÄãÍê³ÉÁËËùÓĞÅä¶Ô£¡\n");
-        printf("Íê³ÉÊ±¼ä: %.2f Ãë\n", elapsed);
-    }
-}
-
-// ÏÔÊ¾ÓÎÏ·½á¹û²¢Ñ¯ÎÊÊÇ·ñ¼ÌĞø
-void game_showResult(Game* game) {
-    time_t endTime = time(NULL);
-    double elapsed = difftime(endTime, game->startTime);
-    printf("\n======== ³É¼¨¼ÇÂ¼ ========\n");
-    printf("   ÆåÅÌ´óĞ¡: %d x %d\n", game->size, game->size);
-    printf("   Åä¶ÔÍê³ÉÊ±¼ä: %.2f Ãë\n", elapsed);
-    printf("   Æ¥Åä¶ÔÊı: %d / %d\n", game->totalPairsMatched, game->pairCount);
-    printf("==========================\n");
-    printf("ÊäÈë r ÖØĞÂ¿ªÊ¼ÓÎÏ·(Í¬Ñù´óĞ¡)£¬ÊäÈë n ÖØĞÂÉèÖÃÆåÅÌ´óĞ¡£¬ÊäÈë q ÍË³ö: ");
-    char choice;
-    scanf(" %c", &choice);
-    game_clearInputBuffer();
-    if (choice == 'r' || choice == 'R') {
-        int oldSize = game->size;
-        game_free(game);
-        game_init(game, oldSize);
-        game->gameCompleted = false;
-        game->waitingForSecond = false;
-        game->currentRevealCount = 0;
-        CLEAR_SCREEN();
-        printf("\n======== ĞÂµÄÒ»¾Ö ========\n");
-        game_printBoard(game);
-    } else if (choice == 'n' || choice == 'N') {
-        int newSize;
-        printf("ÇëÊäÈëĞÂµÄÆåÅÌ´óĞ¡ N (Å¼Êı, 2~10): ");
-        while (1) {
-            if (scanf("%d", &newSize) == 1) {
-                if (newSize >= 2 && newSize <= 10 && newSize % 2 == 0) {
-                    break;
-                } else {
-                    printf("ÇëÊäÈëÅ¼ÊıÇÒ·¶Î§ÔÚ2~10Ö®¼äµÄÊı×Ö: ");
-                }
-            } else {
-                printf("ÊäÈëÎŞĞ§£¬ÇëÊäÈëÕûÊı: ");
-                game_clearInputBuffer();
-            }
-        }
-        game_clearInputBuffer();
-        game_free(game);
-        game_init(game, newSize);
-        game->gameCompleted = false;
-        game->waitingForSecond = false;
-        game->currentRevealCount = 0;
-        CLEAR_SCREEN();
-        printf("\n======== ĞÂµÄÒ»¾Ö (´óĞ¡ %dx%d) ========\n", game->size, game->size);
-        game_printBoard(game);
-    } else {
-        printf("¸ĞĞ»ÓÎÍæ£¬ÔÙ¼û£¡\n");
-        game_free(game);
-        exit(0);
-    }
-}
-
-// Ö÷Òª²Â²âÂß¼­
-void game_processGuess(Game* game, int row, int col) {
-    if (!game->waitingForSecond) {
-        game->firstRow = row;
-        game->firstCol = col;
-        setBool(game, game->firstRow, game->firstCol, game->tempReveal, true);
-        game->currentRevealCount = 1;
-        game->waitingForSecond = true;
-        printf("\n-> ÒÑ·­¿ª (%d,%d)£¬ÇëÑ¡ÔñµÚ¶ş¸öÎ»ÖÃ:\n", game->firstRow, game->firstCol);
-        game_printBoard(game);
-    } 
-    else {
-        game->secondRow = row;
-        game->secondCol = col;
-        if (game->firstRow == game->secondRow && game->firstCol == game->secondCol) {
-            printf("²»ÄÜÑ¡ÔñÍ¬Ò»¸öÎ»ÖÃ£¡ÇëÖØĞÂÑ¡ÔñµÚ¶ş¸öÎ»ÖÃ¡£\n");
-            return;
-        }
-        setBool(game, game->secondRow, game->secondCol, game->tempReveal, true);
-        game->currentRevealCount = 2;
-        printf("\n-> ÒÑ·­¿ª (%d,%d)£¬¼ì²éÅä¶ÔÖĞ...\n", game->secondRow, game->secondCol);
-        game_printBoard(game);
-        
-        int idx1 = getIndex(game, game->firstRow, game->firstCol);
-        int idx2 = getIndex(game, game->secondRow, game->secondCol);
-        bool isMatch = (game->board[idx1] == game->board[idx2]);
-        
-        if (isMatch) {
-            setBool(game, game->firstRow, game->firstCol, game->matched, true);
-            setBool(game, game->secondRow, game->secondCol, game->matched, true);
-            setBool(game, game->firstRow, game->firstCol, game->tempReveal, false);
-            setBool(game, game->secondRow, game->secondCol, game->tempReveal, false);
-            game->totalPairsMatched++;
-            printf("\n[ÕıÈ·] Åä¶ÔÕıÈ·£¡·ûºÅ '%c' ÓÀ¾ÃÏÔÊ¾¡£\n", SYMBOLS[game->board[idx1] % MAX_SYMBOLS]);
-            game->currentRevealCount = 0;
-            game->waitingForSecond = false;
-            game_printBoard(game);
-            game_checkComplete(game);
-        } 
-        else {
-            printf("\n[´íÎó] Åä¶Ô´íÎó£¡ (%d,%d) ÊÇ '%c' , (%d,%d) ÊÇ '%c' £¬1Ãëºó¹Ø±Õ...\n",
-                   game->firstRow, game->firstCol, SYMBOLS[game->board[idx1] % MAX_SYMBOLS],
-                   game->secondRow, game->secondCol, SYMBOLS[game->board[idx2] % MAX_SYMBOLS]);
-            SLEEP_SEC(1);
-            setBool(game, game->firstRow, game->firstCol, game->tempReveal, false);
-            setBool(game, game->secondRow, game->secondCol, game->tempReveal, false);
-            game->currentRevealCount = 0;
-            game->waitingForSecond = false;
-            CLEAR_SCREEN();
-            printf("\n===== ¼ÇÒäÁ¦´óÌôÕ½ =====\n");
-            game_printBoard(game);
-        }
-    }
-}
-
-// ÓÎÏ·Ö÷Ñ­»·
-void game_run(Game* game) {
-    CLEAR_SCREEN();
-    printf("**************************************************\n");
-    printf("       ¼ÇÒäÁ¦´óÌôÕ½\n");
-    printf("   ¹æÔò£º%dx%d Íø¸ñÖĞÓĞ %d ¶Ô²»Í¬µÄ·ûºÅ¡£\n", game->size, game->size, game->pairCount);
-    printf("   Ã¿´ÎÊäÈëÁ½¸ö×ø±ê£¨ĞĞºÍÁĞ£©£¬³¢ÊÔÅä¶ÔÏàÍ¬µÄ·ûºÅ¡£\n");
-    printf("   - Åä¶ÔÕıÈ·£º·ûºÅ»áÓÀ¾ÃÏÔÊ¾¡£\n");
-    printf("   - Åä¶Ô´íÎó£ºÁ½ÕÅÅÆ»áÏÔÊ¾1ÃëºóÖØĞÂ¸ÇÅÆ¡£\n");
-    printf("   Ä¿±ê£ºÓÃ×î¶ÌÊ±¼äÅä¶ÔËùÓĞ·ûºÅ¡£\n");
-    printf("**************************************************\n\n");
-    game_printBoard(game);
-    
-    while (!game->gameCompleted) {
-        int row, col;
-        if (!game->waitingForSecond) {
-            game_getCoordinate(game, &row, &col, "ÇëÊäÈëµÚÒ»¸ö×ø±ê (ĞĞ ÁĞ): ");
-        } else {
-            game_getCoordinate(game, &row, &col, "ÇëÊäÈëµÚ¶ş¸ö×ø±ê (ĞĞ ÁĞ): ");
-        }
-        game_processGuess(game, row, col);
-        if (game->gameCompleted) {
-            game_showResult(game);
+void init_game(Game* g, Difficulty diff) {
+    //æ ¹æ®éš¾åº¦è®¾ç½®å‚æ•°
+    switch (diff) {
+        case EASY:
+            g->rows = 4;
+            g->cols = 4;
+            g->groupSize = 2;
+            g->symbolTypes = 8;
             break;
-        }
-#ifdef _WIN32
-        Sleep(200);
-#else
-        usleep(200000);
-#endif
+        case MEDIUM:
+            g->rows = 4;
+            g->cols = 5;
+            g->groupSize = 2;
+            g->symbolTypes = 10;
+            break;
+        case HARD:
+            g->rows = 6;
+            g->cols = 6;
+            g->groupSize = 3;
+            g->symbolTypes = 12;
+            break;
+        default:
+            g->rows = 4;
+            g->cols = 4;
+            g->groupSize = 2;
+            g->symbolTypes = 8;
+            break;
     }
+    
+    g->totalCells = g->rows * g->cols;
+    g->matchedGroups = 0;
+    g->tempCount = 0;
+    g->waitingForNext = false;
+    g->gameCompleted = false;
+    
+    //åŠ¨æ€åˆ†é…å†…å­˜
+    g->board = (char**)malloc(g->rows * sizeof(char*));
+    g->revealed = (bool**)malloc(g->rows * sizeof(bool*));
+    g->tempReveal = (bool**)malloc(g->rows * sizeof(bool*));
+    for (int i = 0; i < g->rows; i++) {
+        g->board[i] = (char*)malloc(g->cols * sizeof(char));
+        g->revealed[i] = (bool*)calloc(g->cols, sizeof(bool));
+        g->tempReveal[i] = (bool*)calloc(g->cols, sizeof(bool));
+    }
+    
+    //ä¸´æ—¶å­˜å‚¨çŒœçš„ä½ç½®
+    g->tempRows = (int*)malloc(g->groupSize * sizeof(int));
+    g->tempCols = (int*)malloc(g->groupSize * sizeof(int));
+    
+    //åˆå§‹åŒ–ç¬¦å·æ˜ å°„è¡¨
+    init_symbolmap(&g->symMap);
+    
+    //ç”Ÿæˆç¬¦å·æ± 
+    int totalSymbols = g->symbolTypes * g->groupSize;
+    char* symbolsPool = (char*)malloc(totalSymbols * sizeof(char));
+    int idx = 0;
+    for (int i = 0; i < g->symbolTypes; i++) {
+        for (int j = 0; j < g->groupSize; j++) {
+            symbolsPool[idx++] = SYMBOLS[i];
+        }
+    }
+    
+    //éšæœºæ‰“ä¹±
+    srand((unsigned int)time(NULL));
+    for (int i = totalSymbols - 1; i > 0; i--) {
+        int j = rand() % (i + 1);
+        char temp = symbolsPool[i];
+        symbolsPool[i] = symbolsPool[j];
+        symbolsPool[j] = temp;
+    }
+    
+    //å¡«å…¥æ£‹ç›˜
+    idx = 0;
+    for (int i = 0; i < g->rows; i++) {
+        for (int j = 0; j < g->cols; j++) {
+            g->board[i][j] = symbolsPool[idx++];
+        }
+    }
+    
+    free(symbolsPool);
+    
+    //å°†æ£‹ç›˜æ•°æ®å½•å…¥ç¬¦å·æ˜ å°„è¡¨
+    clear_symbolmap(&g->symMap);
+    input_symbolmap(&g->symMap, g);
+    
+    g->startTime = time(NULL);
+}
+
+
+void restart_game(Game* g, Difficulty diff) {
+    // é‡ç½®ç¬¦å·æ˜ å°„è¡¨çš„åŒ¹é…è®¡æ•°
+    reset_matchCount(&g->symMap);
+    
+    // é‡ç½®æ¸¸æˆçŠ¶æ€
+    g->matchedGroups = 0;
+    g->tempCount = 0;
+    g->waitingForNext = false;
+    g->gameCompleted = false;
+    
+    // é‡ç½® revealed å’Œ tempReveal
+    for (int i = 0; i < g->rows; i++) {
+        for (int j = 0; j < g->cols; j++) {
+            g->revealed[i][j] = false;
+            g->tempReveal[i][j] = false;
+        }
+    }
+    
+    g->startTime = time(NULL);
+}
+
+
+void free_game(Game* g) {
+    for (int i = 0; i < g->rows; i++) {
+        free(g->board[i]);
+        free(g->revealed[i]);
+        free(g->tempReveal[i]);
+    }
+    free(g->board);
+    free(g->revealed);
+    free(g->tempReveal);
+    free(g->tempRows);
+    free(g->tempCols);
+    
+    destroy_symbolmap(&g->symMap);
+}
+
+
+void print_board(Game* g) {
+    printf("\n    ");
+    for (int col = 0; col < g->cols; col++) {
+        printf(" %2d ", col);
+    }
+    printf("\n    ");
+    for (int col = 0; col < g->cols; col++) {
+        printf("----");
+    }
+    printf("\n");
+    
+    for (int i = 0; i < g->rows; i++) {
+        printf(" %2d |", i);
+        for (int j = 0; j < g->cols; j++) {
+            if (g->revealed[i][j]) {
+                printf(" %c  ", g->board[i][j]);
+            } else if (g->tempReveal[i][j]) {
+                printf(" %c  ", g->board[i][j]);
+            } else {
+                printf(" ?  ");
+            }
+        }
+        printf("\n");
+    }
+    printf("\nå·²åŒ¹é…: %d / %d ç»„ (æ¯ç»„%dä¸ª)\n", 
+           g->matchedGroups, g->symbolTypes, g->groupSize);
+}
+
+
+int get_coordinate(Game* g, int* row, int* col, const char* prompt) {
+    int r, c;
+    printf("%s", prompt);
+    
+    if (scanf_s("%d %d", &r, &c) != 2) {
+        clear_input();
+        printf("è¾“å…¥æ— æ•ˆï¼Œè¯·è¾“å…¥ä¸¤ä¸ªæ•´æ•°\n");
+        return 0;
+    }
+    clear_input();
+    
+    if (r < 0 || r >= g->rows || c < 0 || c >= g->cols) {
+        printf("åæ ‡è¶…å‡ºèŒƒå›´ï¼Œè¯·è¾“å…¥0~%d 0~%d\n", g->rows - 1, g->cols - 1);
+        return 0;
+    }
+    
+    if (g->revealed[r][c]) {
+        printf("è¿™ä¸ªä½ç½®å·²ç»ç¿»å¼€è¿‡äº†\n");
+        return 0;
+    }
+    if (g->tempReveal[r][c]) {
+        printf("è¿™ä¸ªä½ç½®åœ¨å½“å‰ç»„ä¸­å·²é€‰è¿‡\n");
+        return 0;
+    }
+    
+    *row = r;
+    *col = c;
+    return 1;
+}
+
+
+void process_guess(Game* g, int row, int col, Difficulty diff) {
+    if (!g->waitingForNext) {
+        // æ¸…ç©ºä¸´æ—¶æ˜¾ç¤º
+        for (int i = 0; i < g->rows; i++) {
+            for (int j = 0; j < g->cols; j++) {
+                g->tempReveal[i][j] = false;
+            }
+        }
+        g->tempCount = 0;
+        
+        g->tempRows[g->tempCount] = row;
+        g->tempCols[g->tempCount] = col;
+        g->tempCount++;
+        g->tempReveal[row][col] = true;
+        g->waitingForNext = true;
+        
+        printf("\nå·²é€‰æ‹©ç¬¬1ä¸ªä½ç½® (%d,%d)\n", row, col);
+        print_board(g);
+    } else {
+        // æ£€æŸ¥æ˜¯å¦é‡å¤é€‰æ‹©åŒä¸€ä¸ªä½ç½®
+        for (int i = 0; i < g->tempCount; i++) {
+            if (g->tempRows[i] == row && g->tempCols[i] == col) {
+                printf("ä¸èƒ½é‡å¤é€‰æ‹©åŒä¸€ä¸ªä½ç½®\n");
+                return;
+            }
+        }
+        
+        g->tempRows[g->tempCount] = row;
+        g->tempCols[g->tempCount] = col;
+        g->tempCount++;
+        g->tempReveal[row][col] = true;
+        
+        printf("\nå·²é€‰æ‹©ç¬¬%dä¸ªä½ç½® (%d,%d)\n", g->tempCount, row, col);
+        print_board(g);
+        
+        // æ£€æŸ¥æ˜¯å¦å·²é€‰æ»¡ groupSize ä¸ªä½ç½®
+        if (g->tempCount == g->groupSize) {
+            // æ£€æŸ¥è¿™äº›ä½ç½®çš„å­—ç¬¦æ˜¯å¦ç›¸åŒ
+            char targetSymbol = g->board[g->tempRows[0]][g->tempCols[0]];
+            int allMatch = 1;
+            
+            for (int i = 1; i < g->tempCount; i++) {
+                if (g->board[g->tempRows[i]][g->tempCols[i]] != targetSymbol) {
+                    allMatch = 0;
+                    break;
+                }
+            }
+            
+            if (allMatch) {
+                // åŒ¹é…æˆåŠŸï¼Œæ°¸ä¹…ç¿»å¼€
+                for (int i = 0; i < g->tempCount; i++) {
+                    int r = g->tempRows[i];
+                    int c = g->tempCols[i];
+                    g->revealed[r][c] = true;
+                    g->tempReveal[r][c] = false;
+                }
+                g->matchedGroups++;
+                increment_matchCount(&g->symMap, targetSymbol);
+                
+                printf("\n? åŒ¹é…æˆåŠŸ '%c' ï¼\n", targetSymbol);
+                g->waitingForNext = false;
+                print_board(g);
+            } else {
+                // åŒ¹é…å¤±è´¥ï¼Œæ˜¾ç¤ºåç¿»è½¬å›å»
+                printf("\n? åŒ¹é…å¤±è´¥ %.1fç§’åç»§ç»­...\n", getDisplayTimeMs(diff) / 1000.0);
+                print_board(g);
+                SLEEP_MS(getDisplayTimeMs(diff));
+                
+                for (int i = 0; i < g->tempCount; i++) {
+                    int r = g->tempRows[i];
+                    int c = g->tempCols[i];
+                    g->tempReveal[r][c] = false;
+                }
+                g->waitingForNext = false;
+                CLEAR_SCREEN();
+                printf("\n===== ç»§ç»­æ¸¸æˆ =====\n");
+                print_board(g);
+            }
+        }
+    }
+}
+
+
+float run_game(Game* g, Difficulty diff) {
+    CLEAR_SCREEN();
+    printf("========================================\n");
+    printf("       è®°å¿†åŠ›å¤§æŒ‘æˆ˜ - %s\n", getDifficultyName(diff));
+    printf("========================================\n");
+    printf("æ£‹ç›˜: %d x %d | æ¯ç»„: %dä¸ª | å…±%dç§ç¬¦å·\n", 
+           g->rows, g->cols, g->groupSize, g->symbolTypes);
+    printf("æ˜¾ç¤ºæ—¶é—´: %.1fç§’\n", getDisplayTimeMs(diff) / 1000.0);
+    printf("========================================\n\n");
+    
+    print_board(g);
+    
+    while (!g->gameCompleted) {
+        int row, col;
+        
+        if (!g->waitingForNext) {
+            printf("\n>>> è¯·é€‰æ‹©ç¬¬ä¸€å¼ å¡ç‰‡ <<<\n");
+            while (!get_coordinate(g, &row, &col, "è¯·è¾“å…¥ç¬¬1ä¸ªä½ç½® (è¡Œ åˆ—): "));
+            process_guess(g, row, col, diff);
+        } else {
+            char prompt[50];
+            sprintf_s(prompt,sizeof(prompt), "è¯·è¾“å…¥ç¬¬%dä¸ªä½ç½® (è¡Œ åˆ—): ", g->tempCount + 1);
+            while (!get_coordinate(g, &row, &col, prompt));
+            process_guess(g, row, col, diff);
+        }
+        
+        // æ£€æŸ¥æ˜¯å¦é€šå…³
+        if (g->matchedGroups == g->symbolTypes) {
+            g->gameCompleted = true;
+            float elapsed = (float)difftime(time(NULL), g->startTime);
+            printf("\n========================================\n");
+            printf("   æ­å–œé€šå…³ï¼\n");
+            printf("   ç”¨æ—¶: %.2f ç§’\n", elapsed);
+            printf("========================================\n");
+            return elapsed;
+        }
+        
+        SLEEP_MS(100);
+    }
+    
+    return 0;
 }

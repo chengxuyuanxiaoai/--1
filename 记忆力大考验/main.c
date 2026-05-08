@@ -1,41 +1,37 @@
+ï»¿/*
+main.c
+ä¸»ç¨‹åºï¼ˆè¯¦ç»†æ³¨é‡Šç‰ˆï¼‰
+åŠŸèƒ½ä¸è¯´æ˜ï¼š
+ - ç¨‹åºä¸»èœå•ï¼šæ³¨å†Œ / ç™»å½• / é€€å‡º
+ - ç™»å½•åé€‰æ‹©éš¾åº¦ï¼ˆç®€å• / ä¸­ç­‰ / å›°éš¾ï¼‰å¹¶å¼€å§‹æ¸¸æˆå›åˆ
+ - æ¸¸æˆå®Œæˆåè°ƒç”¨ UpdateUserBestScore(&currentUser, elapsed, diffIndex) æŒ‰éš¾åº¦ä¿å­˜æˆç»©
+ - æ”¯æŒé‡æ¥ (r)ã€æ”¹éš¾åº¦ (n)ã€ç™»å‡º (q)
+ - ä¿®å¤å¹¶ç»Ÿä¸€äº† scanf_s / sprintf_s çš„å®‰å…¨ç”¨æ³•ï¼ˆä¸º %c æä¾›é•¿åº¦ï¼Œä¸º sprintf_s æä¾›ç¼“å†²å¤§å°ï¼‰
+*/
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #include "game.h"
 #include "user.h"
 
-#ifdef _WIN32
-#include <windows.h>
-#define SLEEP_MS(ms) Sleep((ms))
-#define CLEAR_SCREEN() system("cls")
-#else
-#include <unistd.h>
-#define SLEEP_MS(ms) usleep((ms) * 1000)
-#define CLEAR_SCREEN() system("clear")
-#endif
+/* æ‰“å°ä¸»èœå• */
+static void print_main_menu(void) {
+    printf("======== è®°å¿†åŠ›å¤§æŒ‘æˆ˜ - ä¸»èœå• ========\n");
+    printf("1. æ³¨å†Œ\n");
+    printf("2. ç™»å½•\n");
+    printf("3. é€€å‡º\n");
+    printf("è¯·é€‰æ‹©: ");
+}
 
-// ¶ÁÈ¡²¢ÑéÖ¤ÆåÅÌ´óĞ¡£¨Å¼Êı£¬2~10£©
-static int PromptBoardSize(void) {
-    int size = 4;
-    printf("ÇëÊäÈëÆåÅÌ´óĞ¡ N (Å¼Êı, 2~10)£¬»Ø³µÊ¹ÓÃÄ¬ÈÏ %d: ", size);
-    int tmp;
-    if (scanf_s("%d", &tmp) == 1) {
-        if (tmp >= 2 && tmp <= 10 && tmp % 2 == 0) {
-            size = tmp;
-        }
-        else {
-            printf("ÎŞĞ§ÊäÈë£¬Ê¹ÓÃÄ¬ÈÏ %d¡£\n", size);
-        }
-    }
-    else {
-        // ÈôÃ»ÓĞÊäÈëÕûÊı£¬Çå³ı»º³å²¢Ê¹ÓÃÄ¬ÈÏ
-        game_clearInputBuffer();
-        printf("Ê¹ÓÃÄ¬ÈÏ %d¡£\n", size);
-    }
-    game_clearInputBuffer();
-    return size;
+/* æ‰“å°éš¾åº¦èœå• */
+static void print_difficulty_menu(void) {
+    printf("\né€‰æ‹©éš¾åº¦:\n");
+    printf("1. ç®€å• (4x4)\n");
+    printf("2. ä¸­ç­‰ (4x5)\n");
+    printf("3. å›°éš¾ (6x6)\n");
+    printf("è¯·é€‰æ‹© (é»˜è®¤ 1): ");
 }
 
 int main(void) {
@@ -43,112 +39,123 @@ int main(void) {
     memset(&currentUser, 0, sizeof(currentUser));
 
     while (1) {
-        printf("======== ¼ÇÒäÁ¦´óÌôÕ½ - Ö÷²Ëµ¥ ========\n");
-        printf("1. ×¢²á\n");
-        printf("2. µÇÂ¼\n");
-        printf("3. ÍË³ö\n");
-        printf("ÇëÑ¡Ôñ: ");
+        print_main_menu();
 
         int choice = 0;
         if (scanf_s("%d", &choice) != 1) {
-            game_clearInputBuffer();
-            printf("ÊäÈëÎŞĞ§¡£\n\n");
+            clear_input();
+            printf("è¾“å…¥æ— æ•ˆã€‚\n\n");
             continue;
         }
-        game_clearInputBuffer();
+        clear_input();
 
         if (choice == 1) {
+            /* æ³¨å†Œæµç¨‹ */
             Register(&currentUser);
             printf("\n");
             continue;
         }
         else if (choice == 2) {
+            /* ç™»å½•æµç¨‹ */
             if (!Login(&currentUser)) {
-                printf("µÇÂ¼Ê§°Ü¡£\n\n");
+                printf("ç™»å½•å¤±è´¥ã€‚\n\n");
                 continue;
             }
-            // µÇÂ¼³É¹¦£¬½øÈëÓÎÏ·Ñ­»·
-            printf("ÒÑµÇÂ¼: %s (best_score = %.2f)\n\n", currentUser.username, currentUser.best_score);
 
-            int boardSize = PromptBoardSize();
+            /* ç™»å½•æˆåŠŸåæ˜¾ç¤ºç”¨æˆ·åœ¨ä¸‰ä¸ªéš¾åº¦ä¸Šçš„æœ€å¥½æˆç»©ï¼ˆæœªè®°å½•ä»¥ 0.00 æ˜¾ç¤ºï¼‰ */
+            printf("å·²ç™»å½•: %s (best: ç®€å• %.2f, ä¸­ç­‰ %.2f, å›°éš¾ %.2f)\n\n",
+                currentUser.username,
+                currentUser.best_score[0],
+                currentUser.best_score[1],
+                currentUser.best_score[2]);
 
+            /* é€‰æ‹©éš¾åº¦ */
+            int diffChoice = 0;
+            print_difficulty_menu();
+            if (scanf_s("%d", &diffChoice) != 1) {
+                clear_input();
+                diffChoice = 1;
+                printf("ä½¿ç”¨é»˜è®¤éš¾åº¦: ç®€å•\n");
+            }
+            clear_input();
+
+            Difficulty diff = EASY;
+            if (diffChoice == 2) diff = MEDIUM;
+            else if (diffChoice == 3) diff = HARD;
+
+            /* ä¼šè¯å¾ªç¯ï¼šç”¨æˆ·å¯ä»¥é‡å¤ç©ï¼ˆrï¼‰ã€æ›´æ”¹éš¾åº¦ï¼ˆnï¼‰ã€ç™»å‡ºè¿”å›ä¸»èœå•ï¼ˆqï¼‰ */
             while (1) {
-                Game game;
-                memset(&game, 0, sizeof(game));
-                game_init(&game, boardSize);
+                Game g;
+                memset(&g, 0, sizeof(g));
+                init_game(&g, diff);
 
-                CLEAR_SCREEN();
-                printf("\n===== ¿ªÊ¼ÓÎÏ· (´óĞ¡ %dx%d) =====\n", boardSize, boardSize);
-                game_printBoard(&game);
+                /* è¿è¡Œæ¸¸æˆå¹¶è·å–ç”¨æ—¶ï¼ˆç§’ï¼‰ */
+                float elapsed = run_game(&g, diff);
 
-                // ×ÔĞĞ¿ØÖÆÖ÷Ñ­»·£¨²»µ÷ÓÃ game_run£©£¬ÒÔ±ãÔÚÍê³Éºó±£´æ³É¼¨
-                while (!game.gameCompleted) {
-                    int row, col;
-                    if (!game.waitingForSecond) {
-                        game_getCoordinate(&game, &row, &col, "ÇëÊäÈëµÚÒ»¸ö×ø±ê (ĞĞ ÁĞ): ");
+                if (elapsed > 0.0f) {
+                    printf("\næœ¬å±€å®Œæˆæ—¶é—´: %.2f ç§’\n", elapsed);
+                    /* diff æšä¸¾å€¼ä» 1 å¼€å§‹ï¼Œæ˜ å°„åˆ°ç´¢å¼• 0..2 */
+                    int diffIndex = (int)diff - 1;
+                    if (UpdateUserBestScore(&currentUser, elapsed, diffIndex) == 0) {
+                        printf("æˆç»©å·²è®°å½•ï¼Œå½“å‰ç”¨æˆ·è¯¥éš¾åº¦æœ€å¥½æˆç»©: %.2f ç§’\n", currentUser.best_score[diffIndex]);
                     }
                     else {
-                        game_getCoordinate(&game, &row, &col, "ÇëÊäÈëµÚ¶ş¸ö×ø±ê (ĞĞ ÁĞ): ");
+                        printf("ä¿å­˜æˆç»©å¤±è´¥ã€‚\n");
                     }
-                    game_processGuess(&game, row, col);
-                    // ÇáÎ¢ÑÓ³ÙÒÔ¸ÄÉÆÌåÑé
-                    SLEEP_MS(200);
                 }
 
-                // ÓÎÏ·Íê³É£º¼ÆËãÓÃÊ±²¢³¢ÊÔ±£´æ×î¼Ñ³É¼¨£¨°´Ê±¼äÔ½Ğ¡Ô½ºÃ£©
-                time_t endTime = time(NULL);
-                double elapsed = difftime(endTime, game.startTime);
-                printf("\n±¾¾ÖÍê³ÉÊ±¼ä: %.2f Ãë\n", elapsed);
+                /* é‡Šæ”¾æœ¬å±€èµ„æº */
+                free_game(&g);
 
-                // ¸üĞÂ²¢±£´æÓÃ»§×î¼Ñ³É¼¨
-                if (UpdateUserBestScore(&currentUser, (float)elapsed) == 0) {
-                    printf("³É¼¨ÒÑ¼ÇÂ¼£¬µ±Ç°ÓÃ»§×îºÃ³É¼¨: %.2f Ãë\n", currentUser.best_score);
-                }
-                else {
-                    printf("±£´æ³É¼¨Ê§°Ü¡£\n");
-                }
-
-                // ¼ÌĞøÑ¡Ïî£º r ÔÙÀ´Ò»¾Ö (ÏàÍ¬´óĞ¡)£¬ n ¸Ä´óĞ¡£¬ q ·µ»ØÖ÷²Ëµ¥
+                /* å±€åé€‰é¡¹å¾ªç¯ï¼šr/n/q */
                 char ch = 0;
                 while (1) {
-                    printf("\nÊäÈë r ÖØĞÂ¿ªÊ¼(ÏàÍ¬´óĞ¡)£¬n ¸ü¸Ä´óĞ¡£¬q ·µ»ØÖ÷²Ëµ¥: ");
+                    printf("\nè¾“å…¥ r é‡æ–°å¼€å§‹(ç›¸åŒéš¾åº¦)ï¼Œn æ›´æ”¹éš¾åº¦ï¼Œq è¿”å›ä¸»èœå•: ");
+                    /* å¯¹ %c ä½¿ç”¨ scanf_s æ—¶é¡»æä¾› buffer size å‚æ•°ï¼ˆMSVC è¦æ±‚ï¼‰ */
                     if (scanf_s(" %c", &ch, (unsigned)1) != 1) {
-                        game_clearInputBuffer();
+                        clear_input();
                         continue;
                     }
-                    game_clearInputBuffer();
+                    clear_input();
+
                     if (ch == 'r' || ch == 'R') {
-                        // ÖØĞÂ¿ªÊ¼ÏàÍ¬´óĞ¡
-                        game_free(&game);
-                        break; // Íâ²ã while »áÖØĞÂ´´½¨²¢¿ªÊ¼
+                        /* é‡æ–°å¼€å§‹ï¼šå¤–å±‚ while ä¼šé‡æ–°åˆ›å»º Game */
+                        break;
                     }
                     else if (ch == 'n' || ch == 'N') {
-                        // ¸ü¸Ä´óĞ¡ºóÖØĞÂ¿ªÊ¼
-                        game_free(&game);
-                        boardSize = PromptBoardSize();
+                        /* æ›´æ”¹éš¾åº¦å¹¶é‡æ–°å¼€å§‹ */
+                        print_difficulty_menu();
+                        if (scanf_s("%d", &diffChoice) != 1) {
+                            clear_input();
+                            diffChoice = 1;
+                        }
+                        clear_input();
+                        if (diffChoice == 1) diff = EASY;
+                        else if (diffChoice == 2) diff = MEDIUM;
+                        else if (diffChoice == 3) diff = HARD;
                         break;
                     }
                     else if (ch == 'q' || ch == 'Q') {
-                        game_free(&game);
+                        /* ç™»å‡ºå¹¶è¿”å›ä¸»èœå• */
                         goto LOGOUT_TO_MENU;
                     }
                     else {
-                        printf("ÎŞĞ§ÊäÈë£¬ÇëÖØÊÔ¡£\n");
+                        printf("æ— æ•ˆè¾“å…¥ï¼Œè¯·é‡è¯•ã€‚\n");
                     }
-                }
-            }
+                } // end å±€åé€‰é¡¹å¾ªç¯
+            } // end ä¼šè¯ while
+
         LOGOUT_TO_MENU:
-            printf("\nÒÑµÇ³ö %s£¬·µ»ØÖ÷²Ëµ¥¡£\n\n", currentUser.username);
-            // Çå¿Õµ±Ç°ÓÃ»§ĞÅÏ¢£¨±£³ÖÎªÎ´µÇÂ¼×´Ì¬£©
+            printf("\nå·²ç™»å‡º %sï¼Œè¿”å›ä¸»èœå•ã€‚\n\n", currentUser.username);
             memset(&currentUser, 0, sizeof(currentUser));
             continue;
         }
         else if (choice == 3) {
-            printf("ÍË³ö³ÌĞò£¬ÔÙ¼û¡£\n");
+            printf("é€€å‡ºç¨‹åºï¼Œå†è§ã€‚\n");
             return 0;
         }
         else {
-            printf("ÎŞĞ§Ñ¡Ôñ¡£\n\n");
+            printf("æ— æ•ˆé€‰æ‹©ã€‚\n\n");
         }
     }
 

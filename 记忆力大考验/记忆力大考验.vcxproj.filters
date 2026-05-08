@@ -21,7 +21,10 @@
     <ClCompile Include="user.c">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="C:\Users\Lenovo\Documents\xwechat_files\wxid_fxqhq7io51qz22_560f\msg\file\2026-05\game.c">
+    <ClCompile Include="game.c">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="symbol_map.c">
       <Filter>源文件</Filter>
     </ClCompile>
   </ItemGroup>
@@ -29,7 +32,10 @@
     <ClInclude Include="user.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="C:\Users\Lenovo\Documents\xwechat_files\wxid_fxqhq7io51qz22_560f\msg\file\2026-05\game.h">
+    <ClInclude Include="game.h">
+      <Filter>源文件</Filter>
+    </ClInclude>
+    <ClInclude Include="symbol_map.h">
       <Filter>源文件</Filter>
     </ClInclude>
   </ItemGroup>
